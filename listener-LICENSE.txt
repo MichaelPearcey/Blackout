@@ -1,0 +1,11 @@
+Rare creature mesh, textures, skeleton and animations
+
+"Blind Stalker" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0.
+Original model and animation pack: https://vinish.dev/free-3d-models/monsters
+Original file: https://vinish-models.pages.dev/monsters/blind-stalker.glb
+Creative Commons Attribution 4.0 International: https://creativecommons.org/licenses/by/4.0/
+
+Adapted for Blackout — Sublevel 09. The game edition reduces triangle count,
+optimizes redundant animation keys, and renders directional sprite frames
+from the model for the software renderer. The original artist is credited
+for the model, materials, rig, and six named animation clips.

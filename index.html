@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#10120e">
+<title>Blackout — Sublevel 09</title><meta name="description" content="Descend into a shifting underground maze. Recover five fuse cells, evade the stalkers and follow the lights out. A first-person survival horror game.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect fill='%23131511' width='32' height='32' rx='4'/%3E%3Cpath fill='%23f0b949' d='M4 10h6l-4 12H0zm9 0h6l-4 12H9zm9 0h6l-4 12h-6z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script defer src="three.min.js"></script><script defer src="gltf.min.js"></script><script defer src="fittings.js"></script><script defer src="layout.js"></script><script defer src="hunt.js"></script><script defer src="maze.js"></script><script defer src="stalker.js"></script><script defer src="echo.js"></script><script defer src="hound.js"></script><script defer src="renderer.js"></script><script defer src="software.js"></script><script defer src="audio.js"></script><script defer src="game.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+<symbol id="i-keys" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M8 15h8"/></symbol>
+<symbol id="i-headphones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="12" width="4" height="8" rx="1.5"/><rect x="17" y="12" width="4" height="8" rx="1.5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></symbol>
+<symbol id="i-flash" viewBox="0 0 24 24"><path d="M7 2h10v5l-3 4v10H10V11L7 7zM7 6h10"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="m12 12 7-7"/></symbol>
+</defs></svg>
+<main id="screen">
+<div id="poster"></div><div id="stage"></div><div class="shade"></div><div id="lockerView" aria-hidden="true"></div><div class="grain"></div><div id="danger"></div>
+<header>
+<div class="brand"><span class="brandmark" aria-hidden="true"><i></i><i></i><i></i></span><b>SUBLEVEL</b><span class="brandnum">09</span></div>
+<div class="tools"><button id="audio" class="tool" aria-label="Mute audio" title="Toggle audio"><svg><use href="#i-volume"/></svg><span>AUDIO ON</span></button><button id="full" class="tool square" aria-label="Enter fullscreen" title="Fullscreen"><svg><use href="#i-expand"/></svg></button><button id="pause" class="tool square" aria-label="Pause game" title="Pause game" hidden><svg><use href="#i-pause"/></svg></button></div>
+</header>
+<section id="home" aria-label="Title screen">
+<div class="eyebrow"><i></i> FIRST-PERSON SURVIVAL HORROR</div>
+<h1>BLACKOUT</h1>
+<p class="brief">The grid is down. Recover five fuse cells to light the way out of a shifting underground maze.</p>
+<div class="actions"><button id="start" class="primary"><span class="play"></span>Begin descent</button><button id="controls" class="secondary"><svg><use href="#i-keys"/></svg>Controls</button></div>
+<div class="headphone"><svg><use href="#i-headphones"/></svg> Headphones recommended</div>
+</section>
+<footer id="feed"><div><i class="rec"></i><b>REC</b><time id="timecode">00:00:00</time></div><div class="camera"><span class="cam-lines"></span>CAM 09 <i>/</i> SERVICE ACCESS</div></footer>
+<section id="hud" hidden aria-label="Equipment status">
+<div class="objective"><span class="micro" id="sectorName">CURRENT OBJECTIVE</span><strong id="objectiveText">Recover fuse cells</strong><div class="fuserow"><span id="fusebars"></span><b id="fuseCount">0 / 5</b></div></div>
+<div id="bearing" hidden><b id="direction">AHEAD</b><span id="bearingLabel">FUSE SIGNAL</span></div>
+<div id="echoCue" hidden><div class="pips" aria-hidden="true"><i></i><i></i><i></i></div><b id="echoTitle">HOLLOW KNOCKS</b><span>Move off the charge line</span></div><span class="crosshair"></span><div id="interact" hidden><kbd>E</kbd> <span></span></div><div id="message" role="status"></div>
+<div class="vitals">
+<div class="sanity-dial" id="sanity" role="meter" aria-label="Sanity" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100">
+  <svg viewBox="0 0 112 72" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="dialFace" x2="0" y2="1"><stop stop-color="#353c32"/><stop offset=".48" stop-color="#202720"/><stop offset="1" stop-color="#121713"/></linearGradient></defs>
+    <rect x="1" y="1" width="110" height="70" rx="5" fill="url(#dialFace)" stroke="#727969"/>
+    <rect x="4" y="4" width="104" height="64" rx="3" fill="none" stroke="#495044"/>
+    <g fill="#747b69"><circle cx="8" cy="8" r="1.2"/><circle cx="104" cy="8" r="1.2"/><circle cx="8" cy="64" r="1.2"/><circle cx="104" cy="64" r="1.2"/></g>
+    <path d="M17.9 33.8 A43 43 0 0 1 94.1 33.8" fill="none" stroke="#a5af98" stroke-width="2.7"/>
+    <path d="M17.9 33.8 A43 43 0 0 1 31 19" fill="none" stroke="#d48260" stroke-width="3.5"/>
+    <g fill="none" stroke="#d3d8bc" stroke-width="1.5">
+      <path id="dialTick" d="M56 11v6"/><use href="#dialTick" transform="rotate(-60 56 54)"/><use href="#dialTick" transform="rotate(-40 56 54)"/><use href="#dialTick" transform="rotate(-20 56 54)"/><use href="#dialTick" transform="rotate(20 56 54)"/><use href="#dialTick" transform="rotate(40 56 54)"/><use href="#dialTick" transform="rotate(60 56 54)"/>
+    </g>
+    <g class="dial-ends"><text x="16" y="44">0</text><text x="96" y="44" text-anchor="end">100</text></g>
+    <g id="sanityNeedle" transform="rotate(60 56 54)"><path d="M54.1 55 55.7 15 56.4 13 57.9 55Z" fill="#f3c172"/></g>
+    <circle cx="56" cy="54" r="3.5" fill="#aca78a" stroke="#141a16"/>
+    <text class="dial-title" x="56" y="65" text-anchor="middle">SANITY</text>
+  </svg>
+</div>
+<div id="noiseReadout" hidden><b aria-hidden="true"><i></i><i></i><i></i><i></i></b><span></span></div><div id="stealthStatus">STANDING · QUIET</div><div><svg><use href="#i-flash"/></svg><span>BEAM</span><b id="batteryText">100%</b></div><meter id="battery" min="0" max="100" value="100"></meter><div class="smallstat"><span>STAMINA</span><b id="staminaText">100%</b></div><meter id="stamina" min="0" max="100" value="100"></meter><div class="smallstat burststat"><span>ADRENALINE</span><b id="burstValue">READY</b></div></div>
+<div id="fieldKeys"><span><kbd>Space</kbd> Burst</span><span><kbd>C</kbd> Crouch</span><span><kbd>F</kbd> Beam</span><span><kbd>Q</kbd> Scan</span><span><kbd>Esc</kbd> Pause</span></div>
+</section>
+<div id="touch" hidden><div id="stick" aria-label="Movement joystick"><i></i></div><div class="touchbuttons"><button id="mobCrouch" aria-pressed="false">Crouch</button><button id="mobRun">Sprint</button><button id="mobBeam">Beam</button><button id="mobScan">Scan</button><button id="mobBurst">Burst</button><button id="mobUse">Use</button></div></div>
+<div id="overlay" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="modalTitle" tabindex="-1"><button class="tool square" id="close" aria-label="Close dialog"><svg><use href="#i-close"/></svg></button><div id="modalBody"></div></section></div>
+</main>
+</body></html>
+
+
