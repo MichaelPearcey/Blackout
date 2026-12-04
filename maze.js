@@ -3,7 +3,7 @@ const BlackoutMaze = (() => {
   const layout=typeof StationLayout!=="undefined"?StationLayout:require("./layout.js");
   const SIZE=72, CELL=3.8, GOAL=5, VECTORS=[[0,-1],[1,0],[0,1],[-1,0]];
   const SPEED={patrol:.97, investigate:1.31, search:.85, chase:4.55, inspect:1.5,charge:22,burst:8.8};
-  const hunt=(typeof StationHunt!=="undefined"?StationHunt:require("./hunt.js"))({SIZE,CELL,cell,center,distance,search,clear,visible});
+  const hunt=(typeof StationHunt!=="undefined"?StationHunt:require("./hunt.js"))({SIZE,CELL,cell,center,distance,search,clear,visible,listen});
   const ECHO_WINDUP=1.35;
   // Reach in metres for a patrol in an unobstructed passage.
   const noises={step:[7,"Footsteps"],run:[21,"Running"],burst:[32,"Burst"],scan:[27,"Scanner pulse"],
@@ -261,6 +261,7 @@ const BlackoutMaze = (() => {
     const item=nearby(world);if(item&&p.collected<GOAL){
       item.taken=true;item.takenAt=p.time;p.collected++;p.battery=Math.min(100,p.battery+16);
       if(p.collected===hunt.trigger)hunt.wake(world);
+      if(p.collected===GOAL)hunt.enrage(world);
       return p.collected===GOAL?"restored":"fuse";
     }
     if(atDoor(world))return p.collected>=GOAL?"win":"locked";return "";}
@@ -301,11 +302,11 @@ const BlackoutMaze = (() => {
     // Sound that cannot travel straight must take open passages around the obstruction.
     return Math.max(direct,steps*CELL+distance(n,center(n.i))+distance(e,center(end)));
   }
-  function listen(w,e){
+  function listen(w,e,accept){
     let best=null,bestStrength=-1;
     for(const n of w.sounds){
       const radius=n.reach*(e.kind==="echo"?echoHearing:1);
-      if(n.delivered.has(e)||distance(n,e)>radius)continue;
+      if((accept&&!accept(n))||n.delivered.has(e)||distance(n,e)>radius)continue;
       const travel=soundDistance(w,n,e);
       const age=w.player.time-n.time;
       if(travel>radius||travel>age*waveSpeed)continue;

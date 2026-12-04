@@ -1,15 +1,17 @@
 "use strict";
 // The Seam Hound is an original skinned quadruped. Its directional atlas
-// is rendered from the same three clips used by the realtime model.
+// is rendered from the same clips used by the realtime model.
 const StationHound=(()=>{
   const fw=156,fh=100,span=2.68,pivot=1.03;
-  const names=["Gallop","Scent_cast","Withdrawal"],durations=[.58,2.6,.79];
+  const names=["Gallop","Scent_cast","Withdrawal","Prowl","Startle"],durations=[.58,2.6,.79,1.24,2.5];
+  const rows=names.length*4;
   let source,atlas;
   function prepare(){return source??=new StationGLTF.GLTFLoader().loadAsync("hound-body.glb").catch(err=>{source=null;throw err;});}
   function atlasImage(){if(!atlas){atlas=new Image();atlas.src="hound-poses.webp";}return atlas;}
   function pose(e,time){
-    const clip=e.mode==="cast"?1:e.mode==="retreat"?2:0;
-    return [clip,((time/durations[clip]+(e.phase||0))%1+1)%1];
+    if(e.mode==="stunned")return [4,Math.min(.999,Math.max(0,(time-e.stageTime)/durations[4]))];
+    if(e.mode==="cast")return [1,((time-e.stageTime)/durations[1])%1];
+    return [e.mode==="roam"?3:0,(e.stride+e.phase)%1];
   }
   function frame(e,time,p){
     const [clip,phase]=pose(e,time),yaw=e.yaw-Math.atan2(p.x-e.x,p.z-e.z);
@@ -18,7 +20,7 @@ const StationHound=(()=>{
   }
   function create(){
     const root=new THREE.Group(),actor={root,dead:false,clip:-1,previous:null},img=atlasImage();
-    const texture=new THREE.Texture(img);texture.colorSpace=THREE.SRGBColorSpace;texture.repeat.set(1/16,1/12);
+    const texture=new THREE.Texture(img);texture.colorSpace=THREE.SRGBColorSpace;texture.repeat.set(1/16,1/rows);
     const onLoad=()=>{if(!actor.dead)texture.needsUpdate=true;};
     if(img.complete&&img.naturalWidth)onLoad();else img.addEventListener("load",onLoad,{once:true});
     const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,color:0xb9b8ab,transparent:true,alphaTest:.10,depthWrite:false}));
@@ -37,7 +39,7 @@ const StationHound=(()=>{
     const dt=actor.previous===null?0:Math.min(.25,Math.max(0,time-actor.previous));actor.previous=time;
     actor.root.position.set(e.x,0,e.z);if(!actor.root.visible)return;
     if(!actor.model){
-      if(player){const {row,col}=frame(e,time,player);actor.texture.offset.set(col/16,1-(row+1)/12);}
+      if(player){const {row,col}=frame(e,time,player);actor.texture.offset.set(col/16,1-(row+1)/rows);}
       return;
     }
     actor.model.rotation.y=e.yaw;

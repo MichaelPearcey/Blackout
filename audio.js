@@ -28,7 +28,7 @@ class StationAudio {
     if(name==="lost"){this.grit(.49,1700,.46);this.tone(103,29,.9,.32,"triangle");}
   }
   environment(w){
-    if(this.soundWorld!==w){this.soundWorld=w;this.playedNoise=0;this.echoPlayback=new WeakMap();this.houndTime=null;this.listenerCell=-1;this.houndMode="";this.houndTravel=-1;this.scrubbed=false;}
+    if(this.soundWorld!==w){this.soundWorld=w;this.playedNoise=0;this.echoPlayback=new WeakMap();this.houndTime=null;this.listenerCell=-1;this.houndMode="";this.houndStride=null;this.scrubbed=false;}
     for(const n of w.sounds){
       if(n.id<=this.playedNoise)continue;this.playedNoise=n.id;
       const p=w.player,d=BlackoutMaze.distance(n,p),v=1/(1+.09*d);
@@ -54,9 +54,9 @@ class StationAudio {
   }
   hound(w,h){
     const p=w.player,t=p.time,mode=h.mode;
-    const previous=this.houndTime??t-.035,switched=this.houndMode!==mode;
-    const moving=h.gaitDistance!==this.houndTravel;
-    this.houndMode=mode;this.houndTime=t;this.houndTravel=h.gaitDistance;
+    const previous=this.houndTime??t,switched=this.houndMode!==mode;
+    const end=h.stride+h.phase,start=this.houndStride??end;
+    this.houndMode=mode;this.houndTime=t;this.houndStride=end;
     const direct=BlackoutMaze.distance(p,h);if(direct>=92||!this.enabled)return;
     const blocked=!!BlackoutMaze.rayWall(w,p.x,p.z,h.x-p.x,h.z-p.z,1);
     let travel=direct,source=h;
@@ -71,20 +71,26 @@ class StationAudio {
     const pan=Math.max(-1,Math.min(1,((source.x-p.x)*Math.cos(p.yaw)+(source.z-p.z)*Math.sin(p.yaw))/Math.max(1,BlackoutMaze.distance(p,source))));
     const gain=(1-travel/92)**1.12*(blocked?.69:1)*(p.hidden?.61:1);
     if(gain<.015)return;
+    if(mode==="stunned"){
+      if(switched){
+        this.grit(.14,blocked?860:2300,.84*gain,pan);
+        this.tone(174,82,.23,.38*gain,"triangle",.015,pan);
+        this.grit(.36,blocked?460:990,.45*gain,pan,.16);
+      }
+      return;
+    }
     if(mode==="cast"){
       if(travel<17&&(switched||Math.floor(t/.96)!==Math.floor(previous/.96))){
         this.grit(.27,blocked?470:1280,.42*gain,pan);this.grit(.12,760,.30*gain,pan,.28);
       }
       return;
     }
-    if(!moving)return;
-    const retreat=mode==="retreat",period=retreat?.79:.58,phase=h.phase||0;
-    const end=t/period+phase,start=Math.max(t-.25,previous)/period+phase;
-    const contacts=[.05,.18,.51,.64];
+    if(end<=start)return;
+    const walking=mode==="roam",contacts=walking?[.04,.54,.78,.28]:[.05,.18,.51,.64];
     for(let cycle=Math.floor(start);cycle<=Math.floor(end);cycle++)for(let foot=0;foot<4;foot++){
       const hit=cycle+contacts[foot];if(hit<=start||hit>end)continue;
-      const delay=(hit-start)*period,heavy=foot===0||foot===2;
-      const v=gain*(retreat?.64:1)*(heavy?1:.74),at=Math.max(-1,Math.min(1,pan+(foot%2?.055:-.055)));
+      const delay=(hit-start)/(end-start)*Math.min(.25,t-previous),heavy=foot===0||foot===2;
+      const v=gain*(walking?.91:1.13)*(heavy?1:.78),at=Math.max(-1,Math.min(1,pan+(foot%2?.055:-.055)));
       this.grit(heavy?.17:.105,blocked?670:heavy?1560:2200,.98*v,at,delay);
       this.tone(heavy?121:158,heavy?35:53,heavy?.19:.13,.52*v,"triangle",delay,at);
       this.grit(.105,blocked?350:730,.26*v,at,delay+.092);
