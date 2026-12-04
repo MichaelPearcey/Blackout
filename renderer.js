@@ -81,16 +81,18 @@ class StationView {
   }
   build(w){
     if(this.scene){this.chunks?.forEach(c=>this.releaseChunk(c));this.creatures.forEach(actor=>actor.driver.dispose(actor));this.scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();});this.scene.clear();this.materials.forEach(m=>m.dispose());this.textures.forEach(t=>t.dispose());this.flash.shadow.dispose();}
-    this.world=w;this.scene=new THREE.Scene();this.scene.fog=new THREE.FogExp2(0x06090a,.087);this.batches=new Map();this.materials=[];this.textures=[];this.dummy=new THREE.Object3D();this.lightSites=[];this.items=[];this.creatures=[];this.routeKey="";
+    this.world=w;this.scene=new THREE.Scene();this.scene.fog=new THREE.FogExp2(0x06090a,.087);this.batches=new Map();this.materials=[];this.textures=[];this.dummy=new THREE.Object3D();this.lightSites=[];this.items=[];this.creatures=[];
     const mat=(...args)=>this.material(...args),r=BlackoutMaze.random(w.seed^1819),C=BlackoutMaze.CELL,N=BlackoutMaze.SIZE,L=C*N,H=3.35;
     const wall=mat(0xc4c7bc,false,{map:this.surface("wall")}),floor=mat(0xa4acaa,false,{map:this.surface("floor"),roughness:.4,metalness:.15}),ceiling=mat(0x92958b,false,{map:this.surface("ceiling")});
     floor.map.repeat.set(N,N);
     const metal=mat(0x454c49,false,{metalness:.45,roughness:.55}),dark=mat(0x242c2b),rust=mat(0x6b4935,false,{metalness:.38}),yellow=mat(0xac8750),caseMetal=mat(0x677065,false,{metalness:.32}),grate=mat(0x343e3d);
     const white=mat(0xb9d8c9,true),orange=mat(0xffb651,true),red=mat(0xed6240,true),green=mat(0x64efb4,true);
+    const railFinish={case:dark,clip:metal,lens:mat(0x475248,false,{roughness:.48})};
     const box=(...a)=>this.add("box",...a),pipe=(...a)=>this.add("tube",...a);
     box(floor,L/2,-.09,L/2,L,.18,L);this.batchScene();
     const signs=["PUMP HALL","RELAY WORKS","AIR INTAKE","SWITCHGEAR"].map((name,i)=>this.sign("09-"+String.fromCharCode(65+i),name,"#c4c7a9","#333d37"));
     const exitPlate=this.sign("EXIT","EVACUATION  GATE","#b0d1b1","#214537");
+    this.exitPlate=exitPlate;exitPlate.emissiveMap=exitPlate.map;exitPlate.emissive.setHex(0xd9ffe2);exitPlate.emissiveIntensity=0;
     const lockerShell=mat(0x435c54,false,{metalness:.32,roughness:.76});
     const lockerDoor=mat(0x59776b,false,{metalness:.25,roughness:.75});
     const lockerGlow=mat(0x8ce5be,true),lockerPlate=this.sign("REFUGE","PERSONNEL  LOCKER","#d7e6ce","#29473c");
@@ -151,6 +153,7 @@ class StationView {
     }
     for(const i of chunk.cells){const room=w.roomAt[i],H=room?.height??3.35,p=BlackoutMaze.center(i),horizontal=w.links[i].some(j=>Math.abs(j-i)===1),angle=horizontal?Math.PI/2:0;
       box(ceiling,p.x,H+.09,p.z,C+.002,.18,C+.002);
+      for(const b of BlackoutMaze.egress.fixture(w,i).pieces)box(railFinish[b.finish],b.x,b.y,b.z,b.sx,b.sy,b.sz);
       for(const offset of [-.53,-.3]){const x=p.x+(horizontal?0:offset),z=p.z+(horizontal?offset:0);pipe(metal,x,H-.18,z,.051,C,.051,horizontal?0:Math.PI/2,0,horizontal?Math.PI/2:0);}
       box(metal,p.x,H-.08,p.z,3.72,.15,.12,0,angle);
       if(BlackoutMaze.hasFixture(w,i)){box(dark,p.x,H-.14,p.z,.51,.14,1.15,0,angle);for(const f of [-.13,.13])box(white,p.x+(horizontal?0:f),H-.225,p.z+(horizontal?f:0),.06,.04,.97,0,angle);
@@ -198,7 +201,9 @@ class StationView {
     this.lights=Array.from({length:5},()=>{const l=new THREE.PointLight(0xffffff,1,8,2);this.scene.add(l);return l;});
     this.flash=new THREE.SpotLight(0xffedcf,155,26,.60,.62,1.42);this.flash.castShadow=true;this.flash.map=this.beamTexture(this.flash.angle);this.flash.shadow.mapSize.set(512,512);this.flash.shadow.bias=-.0006;this.flash.shadow.normalBias=.025;this.flash.shadow.camera.near=.22;this.scene.add(this.flash,this.flash.target);
     this.personal=new THREE.PointLight(0xc6c6a5,1.9,3.9,1.8);this.scene.add(this.personal);
-    this.routeGroup=new THREE.InstancedMesh(this.geometry.box,green,2*(N*N+2));this.routeGroup.count=0;this.routeGroup.frustumCulled=false;this.scene.add(this.routeGroup);this.green=green;
+    this.exitLenses=new THREE.InstancedMesh(this.geometry.box,mat(0xffffff,true),BlackoutMaze.egress.lookahead*6);
+    this.exitLenses.count=0;this.exitLenses.frustumCulled=false;this.scene.add(this.exitLenses);
+    this.poweredRoute=null;this.lensOrder=[];this.lensTint=new THREE.Color();this.green=green;
     this.viewScene=new THREE.Scene();this.viewCam=new THREE.PerspectiveCamera(60,this.camera.aspect,.02,4);this.hand=new THREE.Group();this.viewScene.add(this.hand);
     const coat=mat(0x252a25),grip=mat(0x282c28),body=mat(0x54605b,false,{roughness:.5,metalness:.55}),rim=mat(0x79837c,false,{metalness:.54});
     const flashlight=(m,z,rad,len)=>{const o=this.part(this.hand,"tube",m,0,0,z,rad,len,rad);o.rotation.x=Math.PI/2;};
@@ -238,18 +243,44 @@ class StationView {
     for(const parts of Object.values(this.looseGroups))for(const {mesh} of parts)mesh.instanceMatrix.needsUpdate=true;
   }
   buildDust(r){if(this.dustGeo)this.dustGeo.dispose();const g=new THREE.BufferGeometry(),a=new Float32Array(960);for(let i=0;i<a.length;i+=3){a[i]=(r()-.5)*15;a[i+1]=r()*3.1;a[i+2]=(r()-.5)*15;}g.setAttribute("position",new THREE.BufferAttribute(a,3));this.dustGeo=g;const m=new THREE.PointsMaterial({color:0xc4c7af,size:.017,transparent:true,opacity:.42,depthWrite:false});this.materials.push(m);this.dust=new THREE.Points(g,m);this.scene.add(this.dust);}
-  route(w){const p=w.player,key=p.collected>=w.goal?BlackoutMaze.cell(p.x,p.z):"off";if(key===this.routeKey)return;this.routeKey=key;this.routeGroup.count=0;if(key==="off")return;
-    if(this.doorLamp)this.doorLamp.material=this.green;const {route}=BlackoutMaze.guide(w);const points=route.map(BlackoutMaze.center);points.push(w.door);
-    for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],heading=Math.atan2(b.x-a.x,b.z-a.z);
-      for(const s of [-1,1]){const d=this.dummy;d.position.set((a.x+b.x)/2+Math.cos(heading)*s*.10,.035,(a.z+b.z)/2-Math.sin(heading)*s*.10);d.rotation.set(0,heading-s*.68,0);d.scale.set(.055,.025,.35);d.updateMatrix();this.routeGroup.setMatrixAt(this.routeGroup.count++,d.matrix);}}
-    this.routeGroup.instanceMatrix.needsUpdate=true;
+  powerRoute(w){
+    const circuit=BlackoutMaze.egress.route(w);
+    if(!circuit)return null;
+    if(this.doorLamp)this.doorLamp.material=this.green;
+    if(circuit!==this.poweredRoute){
+      this.exitPlate.emissiveIntensity=.9;
+      this.poweredRoute=circuit;this.lensOrder=[];const d=this.dummy;
+      d.rotation.set(0,0,0);
+      for(const f of circuit.fixtures)for(const b of f.pieces){
+        if(b.slot<0)continue;
+        d.position.set(b.x,b.y,b.z);d.scale.set(b.sx+.004,b.sy+.004,b.sz+.004);d.updateMatrix();
+        this.exitLenses.setMatrixAt(this.lensOrder.length,d.matrix);
+        this.lensOrder.push({steps:f.steps,slot:b.slot});
+      }
+      this.exitLenses.count=this.lensOrder.length;this.exitLenses.instanceMatrix.needsUpdate=true;
+    }
+    this.lensOrder.forEach(({steps,slot},i)=>{
+      const v=BlackoutMaze.egress.brightness(steps,slot,w.player.time);
+      this.lensTint.setRGB(.012+v*v*1.12,.085+v*1.75,.032+v*v*.83);
+      this.exitLenses.setColorAt(i,this.lensTint);
+    });
+    this.exitLenses.instanceColor.needsUpdate=true;
+    return circuit;
   }
   render(w){const p=w.player,t=p.time,cam=this.camera;
     this.updateChunks(w,p);cam.position.set(p.x,p.eye+p.bob,p.z);cam.rotation.set(p.pitch,-p.yaw,0,"YXZ");const f=new THREE.Vector3();cam.getWorldDirection(f);
     this.flash.position.copy(cam.position);this.flash.target.position.copy(cam.position).addScaledVector(f,10);this.flash.intensity=p.beam?(p.battery<12?119+11*Math.sin(t*9):155):0;
     this.personal.position.copy(cam.position);this.personal.intensity=p.beam?.62:.14;
+    const circuit=this.powerRoute(w);
     this.lightSites.sort((a,b)=>((a.x-p.x)**2+(a.z-p.z)**2)-((b.x-p.x)**2+(b.z-p.z)**2));
-    this.lights.forEach((l,i)=>{const s=this.lightSites[i];if(!s){l.intensity=0;return;}l.position.set(s.x,s.y,s.z);l.intensity=s.intensity*.72*(.96+.04*Math.sin(t*2.3+s.x));l.color.setHex(s.door&&p.collected>=w.goal?0x67eeaa:s.color);});
+    const lit=circuit?circuit.fixtures.slice(0,2):[];
+    this.lights.forEach((l,i)=>{
+      const evac=lit[i],s=evac?evac.lamp:this.lightSites[i-lit.length];
+      if(!s){l.intensity=0;return;}
+      l.position.set(s.x,s.y,s.z);l.distance=evac?5.6:8;
+      l.intensity=s.intensity*.72*(evac?1:.96+.04*Math.sin(t*2.3+s.x));
+      l.color.setHex(evac?0xa0fac0:s.door&&circuit?0x67eeaa:s.color);
+    });
     w.items.forEach((o,i)=>{const fuse=this.items[i];fuse.visible=!o.taken;fuse.parent.visible=BlackoutMaze.distance(p,o)<34;});
     this.renderLooseObjects(w,p);
     if(w.hound?.onDuty&&this.creatures.length===w.enemies.length){
@@ -267,7 +298,7 @@ class StationView {
         BlackoutMaze.visible(w,p,{x:enemy.x+sideX,z:enemy.z+sideZ})||BlackoutMaze.visible(w,p,{x:enemy.x-sideX,z:enemy.z-sideZ})));
       actor.driver.update(actor,enemy,t,p);
     });
-    this.dust.position.set(8*Math.round(p.x/8),0,8*Math.round(p.z/8));this.route(w);const r=this.renderer;r.autoClear=true;r.render(this.scene,cam);
+    this.dust.position.set(8*Math.round(p.x/8),0,8*Math.round(p.z/8));const r=this.renderer;r.autoClear=true;r.render(this.scene,cam);
     this.viewCam.aspect=cam.aspect;this.viewCam.updateProjectionMatrix();const aspect=Math.min(1.95,cam.aspect);
     this.hand.visible=!p.hidden;this.hand.position.set(.21*aspect+p.bob*.13,-.255+Math.abs(p.bob)*.4,-.54);this.hand.rotation.set(.20,-.37,-.12);this.lens.visible=p.beam;r.autoClear=false;r.clearDepth();r.render(this.viewScene,this.viewCam);r.autoClear=true;
   }

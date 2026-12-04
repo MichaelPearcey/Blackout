@@ -91,7 +91,7 @@
     }else if(result==="locked")notify("Gate offline. Recover five fuse cells.");else{
       audio.event(result);route=null;
       const pickup="Fuse recovered · "+world.player.collected+" / 5"+(world.player.collected===M.HOUND_FUSE?" · A Seam Hound is tracking you. Seal your scent in a REFUGE locker for 7 seconds.":world.player.collected===1?" · Patrols notice fresh empty sockets.":"");
-      notify(result==="restored"?"Power restored. The hound is running loose. Follow the green lights to the gate.":pickup,world.player.collected===M.HOUND_FUSE?8:4);
+      notify(result==="restored"?"Power restored. Follow the pulsing green strips to the gate. The hound is running loose.":pickup,world.player.collected===M.HOUND_FUSE?8:result==="restored"?7:4);
     }
     updateHud();
   }
@@ -99,7 +99,7 @@
   function burst(){if(state!=="playing"||world.player.hidden)return;if(M.burst(world)){audio.event("burst");updateHud();}}
   function beam(){if(state!=="playing"||world.player.hidden)return;if(!M.toggle(world))notify("Recharging · beam available at 8%");else audio.event("beam");updateHud();}
   function scan(){if(state!=="playing"||world.player.hidden)return;if(M.scan(world)){audio.event("scan");route=null;notify("Fuse signal acquired. Follow the bearing.",2);}
-    else notify(world.player.collected>=5?"Follow the green evacuation lights.":"Scanner recharging · "+Math.ceil(world.player.cooldown)+"s",1.5);updateHud();}
+    else notify(world.player.collected>=5?"Follow the pulse along the green strips.":"Scanner recharging · "+Math.ceil(world.player.cooldown)+"s",1.5);updateHud();}
   function updateHud(){const p=world.player,done=p.collected>=5,idx=M.cell(p.x,p.z);
     const tremor=reduced?0:(1-p.sanity/100)*.75*Math.sin(p.time*8);
     $("sanityNeedle").setAttribute("transform","rotate("+(-60+1.2*p.sanity+tremor).toFixed(2)+" 56 54)");
@@ -114,7 +114,7 @@
     const posture=$("stealthStatus");posture.textContent=p.hidden?(latch?"HANDLE MOVING":refuge):((p.crouched?"CROUCHED":"STANDING")+" · "+p.noise.toUpperCase());
     posture.dataset.tone=latch||p.noise==="Loud"?"loud":p.hidden||p.crouched?"safe":"";
     $("mobCrouch").setAttribute("aria-pressed",String(p.crouched));
-    $("objectiveText").textContent=done?"Follow the exit lights":"Recover fuse cells";$("fuseCount").textContent=p.collected+" / 5";
+    $("objectiveText").textContent=done?"Follow the pulsing strips":"Recover fuse cells";$("fuseCount").textContent=p.collected+" / 5";
     if($("fusebars").childElementCount!==5)$("fusebars").innerHTML="<i></i>".repeat(5);
     [...$("fusebars").children].forEach((e,i)=>e.classList.toggle("on",i<p.collected));
     $("battery").value=p.battery;$("batteryText").textContent=(p.beam?"":"OFF · ")+Math.ceil(p.battery)+"%";$("stamina").value=p.stamina;$("staminaText").textContent=Math.ceil(p.stamina)+"%";
@@ -134,11 +134,10 @@
     const useText=p.hidden?"Leave refuge locker":M.lockerNear(world)?"Hide in refuge locker":!done&&M.nearby(world)?"Collect fuse cell":M.atDoor(world)?(done?"Open evacuation gate":"Inspect gate"):"";
     $("mobUse").textContent=p.hidden?"Leave locker":useText==="Hide in refuge locker"?"Hide":"Use";
     $("interact").hidden=!useText;$("interact").querySelector("span").textContent=useText;
-    const guiding=!p.hidden&&(done||p.scan>0);$("bearing").hidden=!guiding;
+    const guiding=!p.hidden&&!done&&p.scan>0;$("bearing").hidden=!guiding;
     if(guiding){if(idx!==lastCell||!route)route=M.guide(world);lastCell=idx;
       const next=route.route.length>1?M.center(route.route[1]):route.target,d=Math.atan2(next.x-p.x,p.z-next.z)-p.yaw,angle=Math.atan2(Math.sin(d),Math.cos(d));
       $("direction").textContent=Math.abs(angle)<.32?"▲ AHEAD":Math.abs(angle)>2.55?"TURN AROUND":angle>0?"RIGHT ▸":"◂ LEFT";
-      $("bearingLabel").textContent=done?"EVACUATION ROUTE":"FUSE SIGNAL";
     }else{route=null;lastCell=-1;}if(p.time>messageUntil)$("message").textContent="";
   }
   $("mobBurst").onclick=burst;

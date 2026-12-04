@@ -5,6 +5,7 @@ const BlackoutMaze = (() => {
   const SPEED={patrol:.97, investigate:1.31, search:.85, chase:4.55, inspect:1.5,charge:22,burst:8.8};
   const hunt=(typeof StationHunt!=="undefined"?StationHunt:require("./hunt.js"))({SIZE,CELL,cell,center,distance,search,clear,visible,listen});
   const ECHO_WINDUP=1.35;
+  const egress=(typeof StationEgress!=="undefined"?StationEgress:require("./egress.js"))({CELL,VECTORS,center,cell,search});
   // Reach in metres for a patrol in an unobstructed passage.
   const noises={step:[7,"Footsteps"],run:[21,"Running"],burst:[32,"Burst"],scan:[27,"Scanner pulse"],
     latch:[11,"Latch click"],locker:[25,"Locker clank"],slam:[36,"Locker slam"],
@@ -279,7 +280,7 @@ const BlackoutMaze = (() => {
     p.yaw=base+Math.max(-.64,Math.min(.64,Math.atan2(Math.sin(delta),Math.cos(delta))));
     p.pitch=Math.max(-.24,Math.min(.24,p.pitch));
   }
-  function guide(world){const p=world.player,here=cell(p.x,p.z);if(p.collected>=GOAL)return {route:path(world,here,world.exit),target:world.door};
+  function guide(world){const p=world.player,here=cell(p.x,p.z);if(p.collected>=GOAL)return {route:egress.exitPath(world,here),target:world.door};
     const {dist}=search(world,here);const item=world.items.filter(o=>!o.taken).sort((a,b)=>dist[a.i]-dist[b.i]||distance(a,p)-distance(b,p))[0];return {route:path(world,here,item.i),target:item};}
   function sound(w,type,origin=w.player){
     const [reach,label]=noises[type],i=cell(origin.x,origin.z),hops=new Map([[i,0]]),queue=[i];
@@ -579,11 +580,12 @@ const BlackoutMaze = (() => {
       }
     }
     if(!lost)lost=hunt.step(world,dt,stepping);
-    const light=p.hidden?0:Math.max(lampLight(world,p.x,p.z),p.beam?.74:0);
+    const evac=egress.route(world);
+    const light=p.hidden?0:Math.max(lampLight(world,p.x,p.z),p.beam?.74:0,evac?egress.spill(evac.fixtures[0],p.x,p.z):0);
     const sanityRate=-.56+1.5*light-(watched?2.7:0);
     p.sanity=Math.max(0,Math.min(100,p.sanity+sanityRate*dt));
     return {lost,threat,running,walking:stepping,crouched:p.crouched,boots,bootPan,bootRun};
   }
-  return {SIZE,CELL,GOAL,SPEED,HOUND_FUSE:hunt.trigger,SCENT_SEAL:hunt.sealSeconds,loosePose,ECHO_WINDUP,VECTORS,random,generate,center,cell,adjacent,search,path,distance,clear,move,visible,rayWall,hasFixture,lampLight,beamProfile,nearby,atDoor,lockerNear,interact,scan,toggle,crouch,burst,limitLook,sector,guide,update};
+  return {SIZE,CELL,GOAL,SPEED,egress,HOUND_FUSE:hunt.trigger,SCENT_SEAL:hunt.sealSeconds,loosePose,ECHO_WINDUP,VECTORS,random,generate,center,cell,adjacent,search,path,distance,clear,move,visible,rayWall,hasFixture,lampLight,beamProfile,nearby,atDoor,lockerNear,interact,scan,toggle,crouch,burst,limitLook,sector,guide,update};
 })();
 if(typeof module!=="undefined"&&module.exports)module.exports=BlackoutMaze;
